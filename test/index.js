@@ -102,6 +102,19 @@ describe ( 'CSV Simple Parser', it => {
 
   /* OTHERS */
 
+  it ( 'detects row endings outside quoted cells', t => {
+
+    const csv = '"x\ny",flag\r\na,true\r\nb,false';
+
+    t.deepEqual ( parse ( csv ), [['x\ny', 'flag'], ['a', 'true'], ['b', 'false']] );
+    t.deepEqual ( parse ( csv, { header: true, infer: true } ), [{ 'x\ny': 'a', flag: true }, { 'x\ny': 'b', flag: false }] );
+
+    const custom = "name|'line\r\nbreak'\ra|one\rb|two";
+
+    t.deepEqual ( parse ( custom, { delimiter: '|', quote: "'" } ), [['name', 'line\r\nbreak'], ['a', 'one'], ['b', 'two']] );
+
+  });
+
   it ( 'can infer numeric values automatically', t => {
 
     t.deepEqual ( parse ( '123,-123,123.123,"123","-123","123.123",', { infer: true } ), [[123, -123, 123.123, '123', '-123', '123.123', null]] );
