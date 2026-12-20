@@ -1,7 +1,6 @@
 
 /* IMPORT */
 
-import detectEOL from 'detect-eol';
 import {infer, isFunction} from './utils';
 import type {Options, ParseOptions} from './types';
 
@@ -23,7 +22,6 @@ const parseBase = ( input: string, options: ParseOptions ): void => {
   const DELIMITER_STR = String.fromCharCode ( DELIMITER ); // ,
   const QUOTE_STR = String.fromCharCode ( QUOTE ); // "
   const DOUBLE_QUOTE_STR = `${QUOTE_STR}${QUOTE_STR}`; // ""
-  const NEWLINE_STR = detectEOL ( input, { fallback: '\n', window: 0 } ); // \r\n, \n, \r
 
   const STATE_IN_CELL = 1;
   const STATE_AFTER_CELL = 2;
@@ -36,6 +34,7 @@ const parseBase = ( input: string, options: ParseOptions ): void => {
   let cellUnquoted = false;
   let cellEscaped = false;
   let columns = 0; // Expected number of columns, 0 if not yet known
+  let newline = ''; // Row separator, learned outside quotes at the end of the first row
   let x = 0;
   let y = 0;
 
@@ -160,6 +159,8 @@ const parseBase = ( input: string, options: ParseOptions ): void => {
 
       if ( state === STATE_AFTER_CELL || state === STATE_AFTER_DELIMITER ) { // New row
 
+        const newlineStart = i;
+
         if ( code === CR ) { // To seamlessly support CR/LF/CRLF
           const codeNext = ( i < l - 1 ) ? input.charCodeAt ( i + 1 ) : -1;
           if ( codeNext === LF ) {
@@ -167,7 +168,10 @@ const parseBase = ( input: string, options: ParseOptions ): void => {
           }
         }
 
-        columns ||= y;
+        if ( !columns ) {
+          columns = y;
+          newline = input.slice ( newlineStart, i + 1 );
+        }
         state = STATE_AFTER_DELIMITER;
         x += 1;
         y = 0;
@@ -214,7 +218,7 @@ const parseBase = ( input: string, options: ParseOptions ): void => {
       if ( OPTIMISTIC && columns ) { // Optimistic skip to end attempt, once we know the number of columns
 
         const isLast = ( y === columns - 1 );
-        const delimiter = isLast ? NEWLINE_STR : DELIMITER_STR;
+        const delimiter = isLast ? newline : DELIMITER_STR;
         const cellEndIndex = input.indexOf ( delimiter, i + 1 );
 
         if ( cellEndIndex > 0 ) { // Successful optimistic skip to end
